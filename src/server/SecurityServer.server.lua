@@ -13,14 +13,14 @@
 	            per-player alert cooldown.
 ]]
 
-local Players           = game:GetService("Players")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TextChatService   = game:GetService("TextChatService")
-local MarketplaceService= game:GetService("MarketplaceService")
-local DataStoreService  = game:GetService("DataStoreService")
-local RunService        = game:GetService("RunService")
-local TeleportService   = game:GetService("TeleportService")
-local StatsService      = game:GetService("Stats")
+local TextChatService = game:GetService("TextChatService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local StatsService = game:GetService("Stats")
 local LocalizationService = game:GetService("LocalizationService")
 
 --==========================================================================
@@ -29,29 +29,29 @@ local LocalizationService = game:GetService("LocalizationService")
 -- WHO GETS THE PANEL / ACTIONS. Add a teammate's UserId on its own line.
 -- Nothing here is "creator rank" anymore - this list IS the permission.
 local ADMINS = {
-	[7965514963] = true,  -- pro2021gaming0 -- put your own UserId(s) here
+	[7965514963] = true, -- pro2021gaming0 -- put your own UserId(s) here
 	-- [1234567890] = true,  -- teammate
 }
 
-local NET_NAME         = "INA_SECURITY_NET"
-local MAX_HISTORY      = 500
-local SPEED_THRESHOLD  = 92
-local TP_THRESHOLD     = 300
-local NOCLIP_MIN_DIST  = 16
-local REMOTE_SPAM      = 55
-local HEARTBEAT_SECS   = 60
-local ROSTER_SECS      = 30
-local STATS_SECS       = 5
-local ALERT_COOLDOWN   = 10
-local SCAN_REPORT_SECS = 5    -- max one GUI-scan log per player per 5s
-local TZ_OFFSET_SECS   = 5.5 * 3600  -- IST (UTC+05:30, no DST in India)
+local NET_NAME = "INA_SECURITY_NET"
+local MAX_HISTORY = 500
+local SPEED_THRESHOLD = 92
+local TP_THRESHOLD = 300
+local NOCLIP_MIN_DIST = 16
+local REMOTE_SPAM = 55
+local HEARTBEAT_SECS = 60
+local ROSTER_SECS = 30
+local STATS_SECS = 5
+local ALERT_COOLDOWN = 10
+local SCAN_REPORT_SECS = 5 -- max one GUI-scan log per player per 5s
+local TZ_OFFSET_SECS = 5.5 * 3600 -- IST (UTC+05:30, no DST in India)
 
 -- HEARTBEAT: silent unless suspicious. It surfaces ONLY when the last
 -- window had alerts, or server stress crossed a line. A quiet healthy
 -- server stays quiet.
 local HEARTBEAT_SUSPICIOUS_ONLY = true
-local FPS_FLOOR    = 12       -- below this the server is struggling
-local MEM_CEILING  = 3000     -- MB; above this something is leaking
+local FPS_FLOOR = 12 -- below this the server is struggling
+local MEM_CEILING = 3000 -- MB; above this something is leaking
 
 -- Countries mapped to a named timezone for the roster label.
 local COUNTRY_TZ = {
@@ -88,8 +88,8 @@ local countries = {}
 local warnings = {}
 local frozen = {}
 local lastAlertAt = {}
-local dossierData = {}     -- [playerName] = { chat, premium, verified }
-local lastScanAt = {}      -- [player] = os.clock() of last GUI-scan log
+local dossierData = {} -- [playerName] = { chat, premium, verified }
+local lastScanAt = {} -- [player] = os.clock() of last GUI-scan log
 local serverLocked = false
 local alertsSinceHeartbeat = 0
 
@@ -107,7 +107,9 @@ end
 local function log(kind, msg)
 	local entry = { t = stamp(), k = kind, m = msg }
 	table.insert(history, entry)
-	if #history > MAX_HISTORY then table.remove(history, 1) end
+	if #history > MAX_HISTORY then
+		table.remove(history, 1)
+	end
 	net:FireAllClients(entry)
 end
 
@@ -139,13 +141,17 @@ local function fmtUp(secs)
 	local h = math.floor(secs / 3600)
 	local m = math.floor((secs % 3600) / 60)
 	local s = secs % 60
-	if h > 0 then return ("%dh%02dm"):format(h, m) end
+	if h > 0 then
+		return ("%dh%02dm"):format(h, m)
+	end
 	return ("%dm%02ds"):format(m, s)
 end
 
 local function geoLabel(plr)
 	local cc = countries[plr]
-	if not cc then return "-" end
+	if not cc then
+		return "-"
+	end
 	return COUNTRY_TZ[cc] or cc
 end
 
@@ -165,7 +171,7 @@ local function fireRoster()
 			age = plr.AccountAge,
 			chat = d.chat or "unknown",
 			prem = d.premium or "unknown",
-			ver  = d.verified or "unknown",
+			ver = d.verified or "unknown",
 		})
 	end
 	net:FireAllClients({ roster = roster })
@@ -182,8 +188,7 @@ local function geoLookup(plr)
 		if ok and type(cc) == "string" and #cc >= 2 then
 			countries[plr] = cc
 			local tzName = COUNTRY_TZ[cc]
-			log("INTEL", ("GEO %s :: country=%s%s"):format(
-				plr.Name, cc, tzName and (" (" .. tzName .. ")") or ""))
+			log("INTEL", ("GEO %s :: country=%s%s"):format(plr.Name, cc, tzName and (" (" .. tzName .. ")") or ""))
 			fireRoster()
 		end
 	end)
@@ -195,7 +200,9 @@ end
 -- age in days is the honest signal, everything else is guesswork.
 ----------------------------------------------------------------------------
 local function yesno(v)
-	if v == nil then return "unknown" end
+	if v == nil then
+		return "unknown"
+	end
 	return v and "yes" or "no"
 end
 
@@ -205,7 +212,9 @@ local function dossier(plr)
 	local team = plr.Team and plr.Team.Name or "none"
 	table.insert(parts, "team=" .. team)
 
-	local ok, badge = pcall(function() return plr.HasVerifiedBadge end)
+	local ok, badge = pcall(function()
+		return plr.HasVerifiedBadge
+	end)
 	local verified = ok and yesno(badge) or "unknown"
 	table.insert(parts, "idVerified=" .. verified)
 
@@ -230,8 +239,13 @@ local function dossier(plr)
 			return store:GetAsync("user_" .. plr.UserId)
 		end)
 		if ok3 and type(data) == "table" and data.lastPurchase then
-			table.insert(parts, ("lastPurchase=%s (%d R$)"):format(
-				tostring(data.lastPurchase.name), tonumber(data.lastPurchase.robux) or 0))
+			table.insert(
+				parts,
+				("lastPurchase=%s (%d R$)"):format(
+					tostring(data.lastPurchase.name),
+					tonumber(data.lastPurchase.robux) or 0
+				)
+			)
 		else
 			table.insert(parts, "lastPurchase=none")
 		end
@@ -263,8 +277,7 @@ local function hookPlayer(plr)
 	end
 
 	joinClock[plr] = os.clock()
-	log("JOIN", ("CONNECT  %s | id=%d | accountAge=%dd"):format(
-		plr.Name, plr.UserId, plr.AccountAge))
+	log("JOIN", ("CONNECT  %s | id=%d | accountAge=%dd"):format(plr.Name, plr.UserId, plr.AccountAge))
 
 	geoLookup(plr)
 
@@ -274,8 +287,7 @@ local function hookPlayer(plr)
 	end)
 
 	plr:GetPropertyChangedSignal("Team"):Connect(function()
-		log("SYS", ("TEAM %s -> %s"):format(
-			plr.Name, plr.Team and plr.Team.Name or "none"))
+		log("SYS", ("TEAM %s -> %s"):format(plr.Name, plr.Team and plr.Team.Name or "none"))
 	end)
 end
 
@@ -307,13 +319,20 @@ MarketplaceService.ProcessReceipt = function(receiptInfo)
 	local price = receiptInfo.CurrencySpent or 0
 
 	pcall(function()
-		local info = MarketplaceService:GetProductInfo(
-			receiptInfo.ProductId, Enum.InfoType.Product)
-		if info and info.Name then name = info.Name end
+		local info = MarketplaceService:GetProductInfo(receiptInfo.ProductId, Enum.InfoType.Product)
+		if info and info.Name then
+			name = info.Name
+		end
 	end)
 
-	log("BUY", ("PURCHASE %s bought %s (%d R$)"):format(
-		plr and plr.Name or ("uid:" .. tostring(receiptInfo.PlayerId)), name, price))
+	log(
+		"BUY",
+		("PURCHASE %s bought %s (%d R$)"):format(
+			plr and plr.Name or ("uid:" .. tostring(receiptInfo.PlayerId)),
+			name,
+			price
+		)
+	)
 
 	if store then
 		pcall(function()
@@ -333,7 +352,9 @@ task.spawn(function()
 	while true do
 		task.wait(1)
 		for _, plr in ipairs(Players:GetPlayers()) do
-			if isAdmin(plr) then continue end
+			if isAdmin(plr) then
+				continue
+			end
 			local ch = plr.Character
 			local root = ch and ch:FindFirstChild("HumanoidRootPart")
 			local prev = lastPos[plr]
@@ -353,11 +374,17 @@ task.spawn(function()
 					params.FilterDescendantsInstances = { ch }
 					local hit = workspace:Raycast(prev, delta, params)
 					if hit then
-						alert(plr, "noclip", ("[NOCLIP?]  %s passed through %s"):format(plr.Name, hit.Instance:GetFullName()))
+						alert(
+							plr,
+							"noclip",
+							("[NOCLIP?]  %s passed through %s"):format(plr.Name, hit.Instance:GetFullName())
+						)
 					end
 				end
 			end
-			if root then lastPos[plr] = root.Position end
+			if root then
+				lastPos[plr] = root.Position
+			end
 		end
 	end
 end)
@@ -368,15 +395,21 @@ end)
 local function watchRemote(inst)
 	if inst:IsA("RemoteEvent") then
 		inst.OnServerEvent:Connect(function(plr)
-			if isAdmin(plr) then return end
+			if isAdmin(plr) then
+				return
+			end
 			remoteCounts[plr] = (remoteCounts[plr] or 0) + 1
 		end)
 	end
 end
 
-for _, inst in ipairs(game:GetDescendants()) do watchRemote(inst) end
+for _, inst in ipairs(game:GetDescendants()) do
+	watchRemote(inst)
+end
 game.DescendantAdded:Connect(function(inst)
-	if inst:IsA("RemoteEvent") then watchRemote(inst) end
+	if inst:IsA("RemoteEvent") then
+		watchRemote(inst)
+	end
 end)
 
 task.spawn(function()
@@ -407,13 +440,15 @@ task.spawn(function()
 		local okM, mem = pcall(function()
 			return math.floor(StatsService:GetTotalMemoryUsageMb())
 		end)
-		if okM and type(mem) == "number" then lastMem = mem end
+		if okM and type(mem) == "number" then
+			lastMem = mem
+		end
 
 		net:FireAllClients({ stats = {
-			fps  = lastFps,
-			mem  = lastMem,
+			fps = lastFps,
+			mem = lastMem,
 			plrs = #Players:GetPlayers(),
-		}})
+		} })
 	end
 end)
 
@@ -425,10 +460,12 @@ end)
 task.spawn(function()
 	while true do
 		task.wait(HEARTBEAT_SECS)
-		if not HEARTBEAT_SUSPICIOUS_ONLY
+		if
+			not HEARTBEAT_SUSPICIOUS_ONLY
 			or alertsSinceHeartbeat > 0
 			or lastFps < FPS_FLOOR
-			or lastMem > MEM_CEILING then
+			or lastMem > MEM_CEILING
+		then
 			local why = {}
 			if alertsSinceHeartbeat > 0 then
 				table.insert(why, ("%d alert(s)"):format(alertsSinceHeartbeat))
@@ -439,8 +476,16 @@ task.spawn(function()
 			if lastMem > MEM_CEILING then
 				table.insert(why, ("high memory (%dMB)"):format(lastMem))
 			end
-			log("SYS", ("HEARTBEAT :: %s | players=%d | uptime=%s | fps~%d | mem=%dMB"):format(
-				table.concat(why, ", "), #Players:GetPlayers(), fmtUp(os.clock() - startClock), lastFps, lastMem))
+			log(
+				"SYS",
+				("HEARTBEAT :: %s | players=%d | uptime=%s | fps~%d | mem=%dMB"):format(
+					table.concat(why, ", "),
+					#Players:GetPlayers(),
+					fmtUp(os.clock() - startClock),
+					lastFps,
+					lastMem
+				)
+			)
 		end
 		alertsSinceHeartbeat = 0
 	end
@@ -510,8 +555,7 @@ end
 local CUSTOM_COMMANDS = {}
 
 local function registerCommand(name, def)
-	if type(name) ~= "string" or type(def) ~= "table"
-		or type(def.run) ~= "function" then
+	if type(name) ~= "string" or type(def) ~= "table" or type(def.run) ~= "function" then
 		return false, "need a string name and a table with a run function"
 	end
 	if CUSTOM_COMMANDS[name:lower()] then
@@ -551,17 +595,33 @@ local function handleCommand(text, speaker)
 		for name, def in pairs(CUSTOM_COMMANDS) do
 			table.insert(extra, def.help or name)
 		end
-		log("OPS", "CMDS :: status | uptime | mem | players | instances"
-			.. " | warn <name> <reason> | kick <name> | freeze <name>"
-			.. " | unfreeze <name> | lock | unlock | announce <text>"
-			.. " | restart confirm"
-			.. (#extra > 0 and ("  ||  CUSTOM :: " .. table.concat(extra, " | ")) or ""))
+		log(
+			"OPS",
+			"CMDS :: status | uptime | mem | players | instances"
+				.. " | warn <name> <reason> | kick <name> | freeze <name>"
+				.. " | unfreeze <name> | lock | unlock | announce <text>"
+				.. " | restart confirm"
+				.. (#extra > 0 and ("  ||  CUSTOM :: " .. table.concat(extra, " | ")) or "")
+		)
 	elseif cmd == "status" then
-		log("OPS", ("STATUS :: up=%s | players=%d | fps~%d | mem=%dMB | locked=%s"):format(
-			fmtUp(os.clock() - startClock), #Players:GetPlayers(), lastFps, lastMem, tostring(serverLocked)))
+		log(
+			"OPS",
+			("STATUS :: up=%s | players=%d | fps~%d | mem=%dMB | locked=%s"):format(
+				fmtUp(os.clock() - startClock),
+				#Players:GetPlayers(),
+				lastFps,
+				lastMem,
+				tostring(serverLocked)
+			)
+		)
 	elseif cmd == "uptime" then
-		log("OPS", ("UPTIME %s :: server started %s (IST)"):format(
-			fmtUp(os.clock() - startClock), os.date("!%Y-%m-%d %H:%M", startWall + TZ_OFFSET_SECS)))
+		log(
+			"OPS",
+			("UPTIME %s :: server started %s (IST)"):format(
+				fmtUp(os.clock() - startClock),
+				os.date("!%Y-%m-%d %H:%M", startWall + TZ_OFFSET_SECS)
+			)
+		)
 	elseif cmd == "mem" then
 		local okM, mem = pcall(function()
 			return math.floor(StatsService:GetTotalMemoryUsageMb())
@@ -570,14 +630,21 @@ local function handleCommand(text, speaker)
 	elseif cmd == "players" then
 		local names = {}
 		for _, plr in ipairs(Players:GetPlayers()) do
-			table.insert(names, ("%s(%dm, %s%s%s)"):format(plr.Name,
-				joinClock[plr] and math.floor((os.clock() - joinClock[plr]) / 60) or 0,
-				geoLabel(plr),
-				frozen[plr.Name] and ", FROZEN" or "",
-				warnings[plr.Name] and (", " .. warnings[plr.Name] .. " warns") or ""))
+			table.insert(
+				names,
+				("%s(%dm, %s%s%s)"):format(
+					plr.Name,
+					joinClock[plr] and math.floor((os.clock() - joinClock[plr]) / 60) or 0,
+					geoLabel(plr),
+					frozen[plr.Name] and ", FROZEN" or "",
+					warnings[plr.Name] and (", " .. warnings[plr.Name] .. " warns") or ""
+				)
+			)
 		end
-		log("OPS", #names > 0 and ("PLAYERS %d :: %s"):format(#names, table.concat(names, ", "))
-			or "PLAYERS 0 :: empty server")
+		log(
+			"OPS",
+			#names > 0 and ("PLAYERS %d :: %s"):format(#names, table.concat(names, ", ")) or "PLAYERS 0 :: empty server"
+		)
 	elseif cmd == "instances" then
 		log("OPS", ("INSTANCES %d in game"):format(#game:GetDescendants()))
 	elseif cmd == "warn" and arg ~= "" then
@@ -602,8 +669,7 @@ local function handleCommand(text, speaker)
 		end
 	elseif cmd == "freeze" and arg ~= "" then
 		local target = Players:FindFirstChild(arg)
-		local root = target and target.Character
-			and target.Character:FindFirstChild("HumanoidRootPart")
+		local root = target and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
 		if root then
 			root.Anchored = true
 			frozen[target.Name] = true
@@ -613,8 +679,7 @@ local function handleCommand(text, speaker)
 		end
 	elseif cmd == "unfreeze" and arg ~= "" then
 		local target = Players:FindFirstChild(arg)
-		local root = target and target.Character
-			and target.Character:FindFirstChild("HumanoidRootPart")
+		local root = target and target.Character and target.Character:FindFirstChild("HumanoidRootPart")
 		if root then
 			root.Anchored = false
 			frozen[target.Name] = nil
@@ -658,7 +723,9 @@ net.OnServerEvent:Connect(function(plr, action, a)
 	-- so one noisy client can't flood the feed.
 	if action == "scan_report" then
 		local now = os.clock()
-		if lastScanAt[plr] and (now - lastScanAt[plr]) < SCAN_REPORT_SECS then return end
+		if lastScanAt[plr] and (now - lastScanAt[plr]) < SCAN_REPORT_SECS then
+			return
+		end
 		if type(a) == "string" and #a <= 200 then
 			lastScanAt[plr] = now
 			log("ALERT", ("[GUI-SCAN] %s :: %s"):format(plr.Name, a))
@@ -667,22 +734,30 @@ net.OnServerEvent:Connect(function(plr, action, a)
 	end
 
 	-- everything below is panel / admin territory
-	if not isAdmin(plr) then return end
+	if not isAdmin(plr) then
+		return
+	end
 
 	local target = a and Players:FindFirstChild(a)
 	if action == "history" then
 		net:FireClient(plr, { history = history })
 	elseif action == "cmd" then
-		if type(a) == "string" and #a <= 120 then handleCommand(a, plr) end
+		if type(a) == "string" and #a <= 120 then
+			handleCommand(a, plr)
+		end
 	elseif action == "bring" and target and target.Character and plr.Character then
 		local r1 = target.Character:FindFirstChild("HumanoidRootPart")
 		local r2 = plr.Character:FindFirstChild("HumanoidRootPart")
-		if r1 and r2 then r1.CFrame = r2.CFrame * CFrame.new(0, 0, -4) end
+		if r1 and r2 then
+			r1.CFrame = r2.CFrame * CFrame.new(0, 0, -4)
+		end
 		log("SYS", ("ACTION bring %s -> %s"):format(a, plr.Name))
 	elseif action == "goto" and target and target.Character and plr.Character then
 		local r1 = target.Character:FindFirstChild("HumanoidRootPart")
 		local r2 = plr.Character:FindFirstChild("HumanoidRootPart")
-		if r1 and r2 then r2.CFrame = r1.CFrame * CFrame.new(0, 0, -4) end
+		if r1 and r2 then
+			r2.CFrame = r1.CFrame * CFrame.new(0, 0, -4)
+		end
 		log("SYS", ("ACTION goto %s"):format(a))
 	elseif action == "kick" and target then
 		target:Kick("[INA_Security] Disconnected by administrator")
@@ -691,5 +766,10 @@ net.OnServerEvent:Connect(function(plr, action, a)
 end)
 
 local n = 0
-for _ in pairs(ADMINS) do n += 1 end
-log("SYS", ("INA_Security v2.1 online :: %d admin(s) listed, heartbeat silent-unless-suspicious, plugin API armed"):format(n))
+for _ in pairs(ADMINS) do
+	n += 1
+end
+log(
+	"SYS",
+	("INA_Security v2.1 online :: %d admin(s) listed, heartbeat silent-unless-suspicious, plugin API armed"):format(n)
+)

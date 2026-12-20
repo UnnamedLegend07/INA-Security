@@ -1,0 +1,11 @@
+# editor
+.vscode/
+
+# Rojo build artifacts
+*.rbxlx.lock
+*.sourcemap.json
+default.project.json.lock
+
+# OS junk
+Thumbs.db
+.DS_Store

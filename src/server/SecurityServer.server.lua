@@ -40,7 +40,7 @@ local TP_THRESHOLD = 300
 local NOCLIP_MIN_DIST = 16
 local REMOTE_SPAM = 55
 local HEARTBEAT_SECS = 60
-local ROSTER_SECS = 30
+local _ROSTER_SECS = 30
 local STATS_SECS = 5
 local ALERT_COOLDOWN = 10
 local SCAN_REPORT_SECS = 5 -- max one GUI-scan log per player per 5s
@@ -588,7 +588,11 @@ CUSTOM_COMMANDS["heal"] = {
 local function handleCommand(text, speaker)
 	text = tostring(text):gsub("^%s+", ""):gsub("%s+$", "")
 	local cmd, arg = text:match("^(%S+)%s*(.*)$")
-	cmd = (cmd and cmd:lower()) or ""
+	if not cmd then
+		return -- empty input: nothing to run
+	end
+	arg = arg or ""
+	cmd = cmd:lower()
 
 	if cmd == "help" then
 		local extra = {}
